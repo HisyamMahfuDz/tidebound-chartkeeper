@@ -5,11 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidebound Chartkeeper — a roguelike deckbuilder beneath the sea</title>
 <meta name="description" content="Chart the drowned meridian: a complete roguelike deckbuilder with a branching map, telegraphed enemy intents, card drafting, relics, shops, rests and a boss. No downloads, no network — just open and play.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%230a3d52' stroke='%23d9a441' stroke-width='6'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%237fe3c8'%3E%E2%9A%93%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <div id="fit">
   <div id="stage" aria-label="Tidebound Chartkeeper game stage"></div>
+</div>
+<div id="rotate" role="dialog" aria-label="Rotate your phone">
+  <div class="rotate-card">
+    <div class="rotate-glyph" aria-hidden="true">⟳</div>
+    <h1>Rotate your phone to landscape</h1>
+    <p>Tidebound Chartkeeper is charted for a wide screen — best on desktop;
+       on phones, landscape keeps every card and intent readable.</p>
+    <button id="rotate-anyway" class="btn" type="button">Play anyway</button>
+  </div>
 </div>
 <p id="status" role="status" aria-live="polite"></p>
 <script type="module" src="./src/main.js"></script>

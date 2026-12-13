@@ -18,12 +18,13 @@ export const NODE_LABEL = { battle: 'Battle', elite: 'Elite', event: 'Event', re
 const TYPE_COLOR = { attack: '#b03a2e', skill: '#14624c', power: '#6d4fa8', curse: '#5e4a1e' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Wrap glossary words in card text so hovering explains the keyword in place.
+// Wrap glossary words in card text so the keyword explains itself in
+// place — hover on desktop, tap or keyboard focus everywhere else.
 function keyworded(text) {
   let out = esc(text);
   for (const word of Object.keys(KEYWORDS)) {
     out = out.replace(new RegExp(`\\b(${word})\\b`, 'g'),
-      `<span class="kw" data-tip="${esc(word)} — ${esc(KEYWORDS[word])}">$1</span>`);
+      `<span class="kw" tabindex="0" data-tip="${esc(word)} — ${esc(KEYWORDS[word])}">$1</span>`);
   }
   return out;
 }
@@ -44,7 +45,7 @@ export function cardHTML(inst, { big = false, key = null, affordable = true, sel
 
 function hudHTML(run) {
   const relics = run.relics.map(id =>
-    `<div class="relic" data-tip="${esc(RELICS[id].name)} — ${esc(RELICS[id].text)}">${glyphSVG(RELICS[id].icon)}</div>`).join('');
+    `<div class="relic" tabindex="0" data-tip="${esc(RELICS[id].name)} — ${esc(RELICS[id].text)}">${glyphSVG(RELICS[id].icon)}</div>`).join('');
   const hpPct = Math.max(0, run.hp / run.maxHp * 100);
   return `<div id="hud">
     <div class="brand">TIDEBOUND <b>CHARTKEEPER</b></div>
@@ -136,7 +137,7 @@ function mapHTML(run) {
 
 function chipsHTML(actor, isHero) {
   const chip = (cls, word, label) =>
-    `<span class="chip ${cls}" data-tip="${esc(word)} — ${esc(KEYWORDS[word] || '')}">${label}</span>`;
+    `<span class="chip ${cls}" tabindex="0" data-tip="${esc(word)} — ${esc(KEYWORDS[word] || '')}">${label}</span>`;
   const chips = [];
   if (actor.block > 0) chips.push(chip('block', 'Block', `🛡 Block ${actor.block}`));
   if (actor.strength > 0) chips.push(chip('str', 'Strength', `▲ STR ${actor.strength}`));
@@ -160,7 +161,7 @@ function intentBadge(intent) {
     poisoned: 'Poison finishes it at the end of your turn. It never swings.',
   }[intent.kind];
   const danger = intent.kind === 'attack' && intent.incoming >= 12 ? ' danger' : '';
-  return `<div class="intent intent-${intent.kind}${danger}" data-tip="${esc(tip)}">
+  return `<div class="intent intent-${intent.kind}${danger}" tabindex="0" data-tip="${esc(tip)}">
     <span class="intent-main">${intent.label}</span>${intent.sub ? `<span class="intent-sub">${intent.sub}</span>` : ''}
   </div>`;
 }
@@ -199,7 +200,7 @@ function combatHTML(run) {
   return `<div class="combat screen-fade">
     <div class="objective">${objective}</div>
     ${incomingTotal > 0
-      ? `<div class="incoming" data-tip="Total HP you will lose next turn at your current Block. Play Block cards to cut it.">⚠ Incoming after Block: <b>${incomingTotal}</b></div>`
+      ? `<div class="incoming" tabindex="0" data-tip="Total HP you will lose next turn at your current Block. Play Block cards to cut it.">⚠ Incoming after Block: <b>${incomingTotal}</b></div>`
       : '<div class="incoming safe">✓ Nothing gets through your Block</div>'}
     ${c.selected !== null ? '<div class="target-prompt">Choose a target — Esc to cancel</div>' : ''}
     <div class="actor hero" data-actor="hero">${heroSVG()}

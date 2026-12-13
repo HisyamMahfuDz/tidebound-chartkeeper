@@ -16,6 +16,8 @@ phase on floor 8, and pick the run back up later — it saves itself on the char
 ## How to play
 
 Play it now: **https://hisyammahfudz.github.io/tidebound-chartkeeper/game/**
+Best on desktop; on phones use landscape (portrait shows a rotate notice
+with a "Play anyway" escape — the stage always scales to fit, centred).
 Or open `game/index.html` in a desktop browser — no build step, no downloads, no network.
 Or serve it locally:
 

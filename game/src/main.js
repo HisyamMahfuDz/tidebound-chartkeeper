@@ -29,12 +29,42 @@ let run = createRun(params.has('seed') ? Number(params.get('seed')) : (Math.rand
 let busy = false;
 let deckOpen = false;
 
+// The stage is a fixed 1280x720 chart anchored by its centre (see
+// style.css); fitting is just choosing the scale that keeps the whole
+// chart inside the window. Measuring #fit instead of the window keeps
+// the maths honest if browser chrome ever eats part of the viewport,
+// and the portrait class drives the rotate notice — a suggestion with
+// a "Play anyway" escape, never a lock on the run behind it.
+const fitBox = document.getElementById('fit');
 function fit() {
-  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
-  stage.style.transform = `scale(${scale})`;
+  const w = fitBox.clientWidth || innerWidth;
+  const h = fitBox.clientHeight || innerHeight;
+  const scale = Math.min(w / 1280, h / 720);
+  document.documentElement.style.setProperty('--s', String(scale));
+  document.documentElement.classList.toggle('portrait', h > w);
 }
+new ResizeObserver(fit).observe(fitBox);
 addEventListener('resize', fit);
+addEventListener('orientationchange', () => setTimeout(fit, 60));
 fit();
+document.getElementById('rotate-anyway').addEventListener('click', () => {
+  document.documentElement.classList.add('force');
+  initAudio(); // a real tap, so the audio unlock rides along with it
+  resumeAudio();
+  fit();
+});
+
+// Touch has no hover, so a tap on a keyword, chip, intent or relic pins
+// its tooltip open; tapping anywhere else lets it go. Elements that are
+// themselves controls (cards, buttons) keep their tap for the game.
+document.addEventListener('click', event => {
+  const tip = event.target.closest('[data-tip]');
+  const pinned = stage.querySelectorAll('.tip-open');
+  const aiming = tip?.closest('[data-action="target"]') && run.combat?.selected !== null;
+  const keep = tip && !tip.closest('button, .card') && !aiming ? tip : null;
+  for (const el of pinned) if (el !== keep) el.classList.remove('tip-open');
+  if (keep) keep.classList.toggle('tip-open');
+});
 startAnimator();
 
 function draw() {

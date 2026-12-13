@@ -12,6 +12,17 @@
 // steps and the run ends on a score screen; the chart caps every room at two onward routes
 // so paths stop tangling, and the hand of cards sits fully inside the stage.
 //
+// Second revision, after a fresh outside critique: the incoming forecast now drains ONE
+// Block pool in enemy order, so every badge and the total pill tell the same truth (the
+// old math counted Block once per foe); title, map labels, phase banner and hand no
+// longer overlap at 1280x720, 1366x768 or 1920x1080; elites stay out of the first three
+// rows and early rooms draw gentler encounters, so a first run reaches the boss; the run
+// saves itself on the chart and the title screen offers Continue; audio unlocks on the
+// descent click and the mute choice is remembered; seven payoff cards let Poison, Block
+// and Strength builds cash in, two of them at an honest price. A heuristic bot that
+// defends when the forecast beats its Block plays 60 full runs headlessly: no soft-locks,
+// no errors, boss reached in about nine runs out of ten.
+//
 // This file is only the hand-in step: copy game/ and screenshots/ next to the output folder
 // and let the vendored make.fun library write dossier.json there for the judge.
 // Local play: `node serve.ts`, then http://localhost:8080.

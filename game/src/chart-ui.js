@@ -6,12 +6,12 @@
 // own lane, map labels sit on parchment pills, and hits land with trauma
 // shake, hit-stop, a foe lunge and a dissolving death.
 import {
-  CARDS, RELICS, KEYWORDS, cardCost, cardText, enemyIntent,
+  CARDS, RELICS, KEYWORDS, cardCost, cardText, intentForecast,
   reachableNodes, nodeById, runScore,
 } from './combat-engine.js';
 import { heroSVG, enemySVG, glyphSVG, cardArtSVG, backdropSVG } from './abyss-art.js';
 import { tween, setNow, stagger, timeline } from './tween-timeline.js';
-import { sfx } from './deep-audio.js';
+import { sfx, isMuted } from './deep-audio.js';
 
 export const NODE_ICON = { battle: '⚔', elite: '☠', event: '?', rest: '🔥', shop: '⚖', boss: '♛' };
 export const NODE_LABEL = { battle: 'Battle', elite: 'Elite', event: 'Event', rest: 'Rest', shop: 'Shop', boss: 'Boss' };
@@ -54,11 +54,11 @@ function hudHTML(run) {
     <div class="hud-stat">⚓ Floor ${run.floor + 1} / 8</div>
     <div class="relic-bar">${relics}</div>
     <button class="hud-btn" data-action="deck">Deck</button>
-    <button class="hud-btn" data-action="mute" id="mute-btn">Sound</button>
+    <button class="hud-btn" data-action="mute" id="mute-btn">${isMuted() ? 'Muted' : 'Sound'}</button>
   </div>`;
 }
 
-function titleHTML() {
+function titleHTML(hasSave = false) {
   const preview = ['maelstrom', 'lanternheart', 'meridian'].map((id, i) =>
     `<div style="transform:rotate(${(i - 1) * 6}deg) translateY(${Math.abs(i - 1) * 10}px)">${cardHTML({ id, up: false })}</div>`).join('');
   return `<div class="title-wrap screen-fade">
@@ -74,13 +74,16 @@ function titleHTML() {
       <div class="title-foe">${enemySVG('kraken')}</div>
     </div>
     <div class="title-cards">${preview}</div>
-    <button class="btn title-start" data-action="start">⚓ &nbsp;Begin the Descent</button>
+    <div class="title-actions">
+      <button class="btn title-start" data-action="start">⚓ &nbsp;Begin the Descent</button>
+      ${hasSave ? '<button class="btn ghost title-continue" data-action="continue">↻ &nbsp;Continue the Chart</button>' : ''}
+    </div>
   </div>`;
 }
 
 function mapHTML(run) {
   const reach = new Set(reachableNodes(run).map(n => n.id));
-  const rowY = row => 13 + row * 10.4;
+  const rowY = row => 11 + row * 11.1;
   const edges = run.map.flatMap(node => node.edges.map(toId => {
     const target = nodeById(run, toId);
     const hot = reach.has(toId) && (run.currentNode === node.id || !run.currentNode);
@@ -145,14 +148,16 @@ function chipsHTML(actor, isHero) {
   return `<div class="chips">${chips.join('')}</div>`;
 }
 
-function intentBadge(enemy, player) {
-  const intent = enemyIntent(enemy, player);
+// The badge shows this foe's slice of the shared-Block forecast: foes act
+// in order, so "you take X" already accounts for Block earlier foes ate.
+function intentBadge(intent) {
   const tip = {
-    attack: `Next turn it attacks for ${intent.amount}. After your Block you take ${intent.incoming}.`,
+    attack: `Next turn it attacks for ${intent.amount}. Foes strike in order against one Block pool — after the foes before it, you take ${intent.incoming} from this hit.`,
     defend: `Next turn it gains ${intent.amount} Block.`,
     buff: `Next turn it gains +${intent.amount} Strength — every later hit grows.`,
-    debuff: 'Next turn you gain Weak and Vulnerable.',
+    debuff: 'Next turn you gain Weak and Vulnerable — later attackers this turn hit harder.',
     silt: 'Next turn a Silted Chart curse is stuffed into your discard pile.',
+    poisoned: 'Poison finishes it at the end of your turn. It never swings.',
   }[intent.kind];
   const danger = intent.kind === 'attack' && intent.incoming >= 12 ? ' danger' : '';
   return `<div class="intent intent-${intent.kind}${danger}" data-tip="${esc(tip)}">
@@ -167,15 +172,14 @@ function combatHTML(run) {
     ? '♛ <b>THE SUNKEN MERIDIAN</b> — break the chart, end the run'
     : c.nodeType === 'elite' ? '☠ <b>ELITE</b> — win a relic and a richer draft'
     : `⚔ Turn <b>${c.turn}</b> — defeat ${aliveCount} foe${aliveCount > 1 ? 's' : ''}, draft a card`;
-  const incomingTotal = c.enemies
-    .filter(e => e.hp > 0)
-    .reduce((sum, e) => sum + enemyIntent(e, c.player).incoming, 0);
+  const forecast = intentForecast(c);
+  const incomingTotal = forecast.total;
   const foeX = c.enemies.length === 1 ? [806] : c.enemies.length === 2 ? [636, 906] : [536, 752, 964];
   const foes = c.enemies.map((enemy, i) => `
     <div class="actor enemy ${c.enemies.length === 1 ? 'solo' : ''} ${enemy.hp <= 0 ? 'dead' : ''}
         ${c.selected !== null && enemy.hp > 0 ? 'targetable' : ''}"
         style="left:${foeX[i]}px" data-actor="enemy${i}" data-action="target" data-target="${i}">
-      ${enemy.hp > 0 ? intentBadge(enemy, c.player) : ''}
+      ${enemy.hp > 0 ? intentBadge(forecast.perEnemy[i]) : ''}
       ${enemySVG(enemy.kind)}
       <div class="actor-name">${esc(enemy.name)}</div>
       <div class="actor-hp"><i style="width:${Math.max(0, enemy.hp / enemy.maxHp * 100)}%"></i>
@@ -296,9 +300,9 @@ function endHTML(run, won) {
     <div class="loot-bar"><button class="btn" data-action="restart" style="font-size:22px;padding:14px 44px">↻ &nbsp;New Run — Redraw the Chart</button></div></div>`;
 }
 
-export function render(run, stage) {
+export function render(run, stage, opts = {}) {
   const screens = {
-    title: () => titleHTML(), map: () => mapHTML(run), combat: () => combatHTML(run),
+    title: () => titleHTML(!!opts.hasSave), map: () => mapHTML(run), combat: () => combatHTML(run),
     reward: () => rewardHTML(run), shop: () => shopHTML(run), rest: () => restHTML(run),
     upgrade: () => upgradeHTML(run), event: () => eventHTML(run),
     win: () => endHTML(run, true), lose: () => endHTML(run, false),

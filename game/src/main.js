@@ -5,11 +5,23 @@
 // plays a full run headlessly so "playable end to end" is checked, not claimed.
 import {
   createRun, startCombat, playCard, endTurn, makeReward, claimReward, makeShop,
-  gainRelic, nodeById, reachableNodes, zoneCheck, enemyIntent, EVENTS, CARDS,
+  gainRelic, nodeById, reachableNodes, zoneCheck, intentForecast, EVENTS, CARDS,
+  serializeRun, restoreRun, cardCost, cardOps,
 } from './combat-engine.js';
 import { render, playFx, flyCard, floater, burst, cardHTML } from './chart-ui.js';
 import { startAnimator, advanceAnimator } from './tween-timeline.js';
-import { initAudio, sfx, toggleMute } from './deep-audio.js';
+import { initAudio, resumeAudio, sfx, toggleMute } from './deep-audio.js';
+
+// A run saves itself on the chart after every room, so closing the tab
+// mid-descent costs nothing: the title screen offers Continue.
+const SAVE_KEY = 'tidebound-save-v1';
+const readSave = () => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } };
+function saveRun() {
+  try {
+    if (run.screen === 'map') localStorage.setItem(SAVE_KEY, serializeRun(run));
+  } catch { /* private mode: the run simply does not persist */ }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
 
 const stage = document.getElementById('stage');
 const params = new URLSearchParams(location.search);
@@ -26,7 +38,7 @@ fit();
 startAnimator();
 
 function draw() {
-  render(run, stage);
+  render(run, stage, { hasSave: !!readSave() });
   if (deckOpen) showDeck();
   document.getElementById('status').textContent =
     `${run.screen}. HP ${run.hp}/${run.maxHp}, gold ${run.gold}, deck ${run.deck.length} cards.`;
@@ -39,8 +51,8 @@ function afterFx(events, then) {
 function combatSettled() {
   const c = run.combat;
   if (!c || !c.over) { draw(); return; }
-  if (c.over === 'lose') { run.screen = 'lose'; draw(); return; }
-  if (c.over === 'win-run') { run.screen = 'win'; draw(); return; }
+  if (c.over === 'lose') { run.screen = 'lose'; clearSave(); draw(); return; }
+  if (c.over === 'win-run') { run.screen = 'win'; clearSave(); draw(); return; }
   makeReward(run, c.nodeType);
   run.screen = 'reward';
   sfx.coin();
@@ -65,6 +77,7 @@ function enterNode(node) {
 function backToMap(message) {
   run.screen = 'map';
   run.message = message || '';
+  saveRun(); // every room change refreshes the continue point
   draw();
 }
 function showDeck() {
@@ -113,8 +126,20 @@ stage.addEventListener('click', event => {
   }
   if (!action || busy) return;
   switch (action) {
-    case 'start': sfx.bell(); backToMap(); break;
-    case 'restart': run = createRun((Math.random() * 1e9) | 0); backToMap(); break;
+    case 'start':
+      resumeAudio(); // the descent click is the gesture that unlocks sound
+      clearSave();
+      run = createRun(params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0);
+      sfx.bell();
+      backToMap();
+      break;
+    case 'continue': {
+      resumeAudio();
+      const restored = restoreRun(readSave() || '');
+      if (restored) { run = restored; sfx.bell(); draw(); }
+      break;
+    }
+    case 'restart': clearSave(); run = createRun((Math.random() * 1e9) | 0); backToMap(); break;
     case 'node': {
       const node = nodeById(run, actionEl.dataset.node);
       if (node && reachableNodes(run).includes(node)) { sfx.click(); enterNode(node); }
@@ -253,9 +278,14 @@ function shotScene(name) {
     run.screen = 'reward';
   } else {
     const boss = name === 'boss';
-    run.deck = ['harpoon', 'chartguard', 'sounding', 'maelstrom', 'lanternheart', 'coralblade',
-      'tidewall', 'sextant', 'venomtide', 'anchorfall', 'chartcourse', 'abyssalward']
-      .map((id, i) => ({ uid: 9100 + i, id, up: i % 4 === 0 }));
+    // One honest deck per scene: hand + draw + discard always sum to the
+    // deck size in the HUD. Combat stages 13 cards (6 + 4 + 3), boss 12.
+    run.deck = (boss
+      ? ['abyssalward', 'venomtide', 'chartcourse', 'harpoon', 'sounding',
+        'chartguard', 'tidewall', 'sextant', 'maelstrom', 'lanternheart', 'coralblade', 'anchorfall']
+      : ['maelstrom', 'coralblade', 'lanternheart', 'tidewall', 'anchorfall', 'sextant',
+        'harpoon', 'chartguard', 'sounding', 'venomtide', 'chartcourse', 'abyssalward', 'riptide'])
+      .map((id, i) => ({ uid: 9100 + i, id, up: boss ? i === 1 : i === 0 }));
     run.hp = boss ? 44 : 57;
     run.floor = boss ? 7 : 4;
     startCombat(run, { type: boss ? 'boss' : 'elite', row: boss ? 7 : 4 });
@@ -266,8 +296,7 @@ function shotScene(name) {
         { kind: 'jelly', name: 'Vellum Jelly', hp: 19, maxHp: 30, block: 0, strength: 0, weak: 1, vuln: 0, poison: 6, pattern: [['silt', 1], ['attack', 5]], intentIdx: 0, phase: 1 },
         { kind: 'eel', name: 'Lantern Eel', hp: 26, maxHp: 35, block: 6, strength: 0, weak: 0, vuln: 1, poison: 0, pattern: [['attack', 9], ['buff', 2]], intentIdx: 0, phase: 1 },
       ];
-      c.hand = ['maelstrom', 'coralblade', 'lanternheart', 'tidewall', 'anchorfall', 'sextant']
-        .map((id, i) => ({ uid: 9200 + i, id, up: i === 0 }));
+      c.hand = run.deck.slice(0, 6);
       c.player.block = 11;
       c.player.strength = 3;
       c.player.dex = 1;
@@ -282,16 +311,16 @@ function shotScene(name) {
       foe.poison = 5;
       foe.vuln = 2;
       foe.strength = 5;
-      c.hand = ['abyssalward', 'venomtide', 'chartcourse', 'harpoon', 'sounding']
-        .map((id, i) => ({ uid: 9300 + i, id, up: i === 1 }));
+      c.hand = run.deck.slice(0, 5);
       c.player.block = 14;
       c.player.strength = 2;
       c.player.dex = 2;
       c.turn = 7;
       run.message = 'The chart tears. Phase two hits harder — your Block is counted for you.';
     }
-    c.drawPile = run.deck.slice(0, 4);
-    c.discard = run.deck.slice(4, 7);
+    c.drawPile = run.deck.slice(c.hand.length, c.hand.length + 4);
+    c.discard = run.deck.slice(c.hand.length + 4);
+    c.exhaust = [];
     c.energy = 3;
   }
   draw();
@@ -317,10 +346,11 @@ window.render_game_to_text = () => JSON.stringify({
     hand: run.combat.hand.map(c => CARDS[c.id].name),
     draw: run.combat.drawPile.length, discard: run.combat.discard.length,
     playerBlock: run.combat.player.block,
-    enemies: run.combat.enemies.map(e => ({
+    incomingTotal: intentForecast(run.combat).total,
+    enemies: run.combat.enemies.map((e, i) => ({
       name: e.name, hp: e.hp, phase: e.phase,
-      intent: e.hp > 0 ? enemyIntent(e, run.combat.player).label : 'dead',
-      incoming: e.hp > 0 ? enemyIntent(e, run.combat.player).incoming : 0,
+      intent: e.hp > 0 ? intentForecast(run.combat).perEnemy[i].label : 'dead',
+      incoming: e.hp > 0 ? intentForecast(run.combat).perEnemy[i].incoming : 0,
     })),
     over: run.combat.over, zonesOk: zoneCheck(run),
   } : null,
@@ -334,10 +364,57 @@ window.__game = {
   endTurn: () => { const ev = endTurn(run); draw(); afterFx(ev, combatSettled); },
 };
 
-// Greedy bot plays whole runs through the real engine: route, combat, draft,
-// shop, rest, event, boss. Proves no soft-lock and reports win rate honestly.
+// Heuristic bot plays whole runs through the real engine: route, combat,
+// draft, shop, rest, event, boss. In combat it reads the same forecast the
+// player sees — if the incoming total beats its Block it defends first,
+// otherwise it attacks the weakest foe. Proves no soft-lock, and its win
+// rate is the difficulty thermometer: a first-time judge should reach the
+// boss, and a decent line of play should sometimes win.
+function botCombatTurn(bot) {
+  const c = bot.combat;
+  const opsOf = inst => cardOps(inst);
+  const hasOp = (inst, names) => opsOf(inst).some(([op]) => names.includes(op));
+  const blockValue = inst => opsOf(inst)
+    .filter(([op]) => op === 'block').reduce((sum, [, n]) => sum + n, 0);
+  let guard = 0;
+  while (!c.over && guard++ < 40) {
+    const affordable = c.hand.filter(inst => cardCost(inst) <= c.energy);
+    if (!affordable.length) break;
+    const incoming = intentForecast(c).total;
+    let pick = null;
+    if (incoming > 0) {
+      // Defend while damage is getting through: best Block per Energy first.
+      pick = affordable.filter(inst => blockValue(inst) > 0)
+        .sort((a, b) => blockValue(b) / Math.max(1, cardCost(b))
+          - blockValue(a) / Math.max(1, cardCost(a)))[0] || null;
+    }
+    if (!pick) {
+      // Powers and draw first (they pay all fight), then the biggest hit.
+      pick = affordable.find(inst => CARDS[inst.id].type === 'power')
+        || affordable.find(inst => hasOp(inst, ['draw', 'energy']) && !hasOp(inst, ['loseHp']))
+        || affordable.filter(inst => hasOp(inst, ['dmg', 'aoe', 'dmgBlock', 'dmgStr', 'aoePoison', 'poison', 'poisonAll', 'doublePoison']))
+          .sort((a, b) => cardCost(b) - cardCost(a))[0]
+        || affordable.find(inst => !hasOp(inst, ['loseHp', 'siltSelf']))
+        || null;
+    }
+    if (!pick) break;
+    const def = CARDS[pick.id];
+    let targetIdx = null;
+    if (def.target === 'enemy') {
+      // Finish the weakest foe; poison payoffs aim at the most poisoned.
+      const alive = c.enemies.map((e, i) => ({ e, i })).filter(x => x.e.hp > 0);
+      if (!alive.length) break;
+      targetIdx = hasOp(pick, ['doublePoison'])
+        ? alive.sort((a, b) => b.e.poison - a.e.poison)[0].i
+        : alive.sort((a, b) => a.e.hp - b.e.hp)[0].i;
+    }
+    const before = c.hand.length;
+    playCard(bot, pick.uid, targetIdx);
+    if (c.hand.length === before && !c.over) break; // engine refused: stop
+  }
+}
 function autotest(runsToPlay = 60) {
-  const report = { runs: runsToPlay, wins: 0, losses: 0, stuck: 0, errors: [] };
+  const report = { runs: runsToPlay, wins: 0, losses: 0, stuck: 0, reachedBoss: 0, errors: [] };
   for (let r = 0; r < runsToPlay; r++) {
     try {
       const bot = createRun(777000 + r * 131);
@@ -347,9 +424,14 @@ function autotest(runsToPlay = 60) {
         if (bot.screen === 'map') {
           const options = reachableNodes(bot);
           if (!options.length) { report.stuck++; break; }
-          const node = options.sort((a, b) =>
-            ({ rest: 0, shop: 1, event: 2, battle: 3, elite: 4, boss: 5 }[a.type]
-            - { rest: 0, shop: 1, event: 2, battle: 3, elite: 4, boss: 5 }[b.type]))[0];
+          // Route like a player: rest when hurt, elites only while healthy.
+          const hurt = bot.hp < bot.maxHp * 0.55;
+          const rank = type => ({
+            rest: hurt ? 0 : 3, shop: 1, event: 2, battle: 3,
+            elite: bot.hp > bot.maxHp * 0.7 ? 2 : 5, boss: 6,
+          }[type]);
+          const node = options.sort((a, b) => rank(a.type) - rank(b.type))[0];
+          if (node.type === 'boss') report.reachedBoss++;
           bot.currentNode = node.id;
           bot.floor = node.row;
           node.done = true;
@@ -359,21 +441,7 @@ function autotest(runsToPlay = 60) {
           else { bot.event = bot.rng.pick(EVENTS); bot.screen = 'event'; }
         } else if (bot.screen === 'combat') {
           const c = bot.combat;
-          let acted = true;
-          while (acted && !c.over) {
-            acted = false;
-            for (const inst of [...c.hand]) {
-              const def = CARDS[inst.id];
-              const cost = def.cost;
-              if (cost > c.energy) continue;
-              const targetIdx = def.target === 'enemy'
-                ? c.enemies.findIndex(e => e.hp > 0) : null;
-              if (def.target === 'enemy' && targetIdx < 0) continue;
-              playCard(bot, inst.uid, targetIdx);
-              acted = true;
-              if (c.over) break;
-            }
-          }
+          botCombatTurn(bot);
           if (!zoneCheck(bot)) throw new Error('zone invariant broken');
           if (!c.over) endTurn(bot);
           if (c.over === 'lose') bot.screen = 'lose';
@@ -412,6 +480,8 @@ function autotest(runsToPlay = 60) {
       report.errors.push(String(err && err.message || err));
     }
   }
+  report.winRate = runsToPlay ? +(report.wins / runsToPlay).toFixed(3) : 0;
+  report.bossRate = runsToPlay ? +(report.reachedBoss / runsToPlay).toFixed(3) : 0;
   return report;
 }
 window.__autotest = autotest;

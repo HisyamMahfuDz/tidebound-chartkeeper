@@ -51,12 +51,12 @@ button { font-family: inherit; cursor: pointer; }
 .hud-btn:hover { background: #0e5566; }
 
 /* ---------- Title ---------- */
-.title-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 16px; }
-.game-title { font-size: 60px; letter-spacing: .06em; line-height: .98; text-align: center; color: #ffe9a8;
+.title-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 14px; }
+.game-title { font-size: 54px; letter-spacing: .06em; line-height: .98; text-align: center; color: #ffe9a8;
   text-shadow: 0 3px 0 #8a5f16, 0 8px 28px rgba(0,0,0,.8), 0 0 60px rgba(255,184,77,.35); }
-.game-title .t2 { display: block; font-size: 42px; color: #7fe3c8; letter-spacing: .22em; }
-.tagline { margin-top: 9px; font-size: 19px; font-style: italic; color: #cfeadd; text-shadow: 0 2px 8px #000; }
-.title-row { margin-top: 8px; display: flex; align-items: flex-end; gap: 26px; }
+.game-title .t2 { display: block; font-size: 38px; color: #7fe3c8; letter-spacing: .22em; }
+.tagline { margin-top: 7px; font-size: 18px; font-style: italic; color: #cfeadd; text-shadow: 0 2px 8px #000; }
+.title-row { margin-top: 6px; display: flex; align-items: flex-end; gap: 26px; }
 .title-hero { width: 150px; filter: drop-shadow(0 14px 22px rgba(0,0,0,.6)); animation: bob 3.4s ease-in-out infinite; }
 .title-foe { width: 144px; filter: drop-shadow(0 14px 22px rgba(0,0,0,.6)); animation: bob 4.1s ease-in-out infinite reverse; }
 @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-12px) rotate(1.2deg); } }
@@ -67,8 +67,14 @@ button { font-family: inherit; cursor: pointer; }
 .howto .step-no { flex: none; width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(circle at 35% 30%, #2ec7a5, #0a5c50); border: 2px solid #ffe9a8; color: #fff; font-size: 14px; }
 .howto .keys { margin-top: 4px; color: #cfeadd; font-size: 14.5px; }
-.title-cards { display: flex; gap: 16px; margin-top: 0; height: 198px; padding-top: 16px; }
-.title-start { position: relative; z-index: 6; margin-top: -14px; font-size: 23px; padding: 13px 48px; }
+/* Preview cards render at 82% so the whole card — text included — clears
+   the action row below; nothing on the title screen overlaps anything. */
+.title-cards { display: flex; gap: 10px; margin-top: 2px; height: 172px; padding-top: 12px; }
+.title-cards > div { transform-origin: top center; }
+.title-cards .card { transform: scale(.76); transform-origin: top center; }
+.title-actions { display: flex; gap: 18px; align-items: center; margin-top: 6px; }
+.title-start { position: relative; z-index: 6; font-size: 23px; padding: 13px 48px; }
+.title-continue { font-size: 19px; padding: 12px 30px; }
 
 /* ---------- Map ---------- */
 .map-layout { position: absolute; inset: 54px 0 0; display: grid; grid-template-columns: 252px 1fr 238px; gap: 14px; padding: 16px 18px; }
@@ -99,10 +105,13 @@ button { font-family: inherit; cursor: pointer; }
 .map-node { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; z-index: 4;
   display: grid; place-items: center; font-size: 24px; border: 3px solid #7a5a2e; color: #fff;
   background: radial-gradient(circle at 35% 28%, #3f9db0, #0e5566 75%); box-shadow: 0 5px 14px rgba(60,40,5,.5); transition: transform .14s ease; }
-.node-label { position: absolute; z-index: 6; transform: translate(-50%, 30px); white-space: nowrap; pointer-events: none;
+/* Labels ride beside their node, never under it: the row below stays clear
+   and no pill can land on a neighbouring room. The boss keeps its caption
+   centred beneath the crown, where the chart has room to spare. */
+.node-label { position: absolute; z-index: 6; transform: translate(33px, -50%); white-space: nowrap; pointer-events: none;
   font-size: 11px; font-weight: bold; letter-spacing: .09em; color: #4a3410; text-transform: uppercase;
   background: rgba(246,236,210,.95); border: 1.5px solid rgba(122,90,46,.8); border-radius: 999px; padding: 1px 9px; }
-.node-label.boss { transform: translate(-50%, 40px); }
+.node-label.boss { transform: translate(-50%, 42px); }
 .map-node.boss { width: 74px; height: 74px; margin: -37px 0 0 -37px; font-size: 35px; background: radial-gradient(circle at 35% 28%, #b0527a, #5e1f3d 78%); border-color: #f2c14e; }
 .map-node.elite { background: radial-gradient(circle at 35% 28%, #e8735a, #8a3220 78%); }
 .map-node.rest { background: radial-gradient(circle at 35% 28%, #57c7a5, #14624c 78%); }
@@ -117,18 +126,19 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ---------- Combat ---------- */
 .combat { position: absolute; inset: 54px 0 0; }
-.objective { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; white-space: nowrap;
+.objective { position: absolute; top: 10px; left: 140px; z-index: 6; white-space: nowrap;
   background: rgba(4,32,46,.9); border: 1.5px solid rgba(217,164,65,.75); border-radius: 999px; padding: 6px 22px; font-size: 16px; letter-spacing: .05em; }
 .objective b { color: #ffd873; }
-.incoming { position: absolute; bottom: 248px; left: 50%; transform: translateX(-50%); z-index: 6; white-space: nowrap;
+/* The incoming pill sits under the objective, clear of foe chips and hand. */
+.incoming { position: absolute; top: 58px; left: 140px; z-index: 6; white-space: nowrap;
   background: rgba(77,18,32,.92); border: 1.5px solid #ffb3a0; color: #ffe9d9; border-radius: 999px;
   padding: 4px 18px; font-size: 15px; font-weight: bold; }
 .incoming b { color: #ffdf6b; font-size: 17px; }
 .incoming.safe { background: rgba(10,51,46,.92); border-color: #7fe3c8; color: #d8fff2; }
 .actor { position: absolute; width: 230px; text-align: center; z-index: 4; }
-.actor .art { width: 100%; height: 222px; filter: drop-shadow(0 16px 20px rgba(0,0,0,.62)); }
-.actor.hero { left: 40px; bottom: 248px; width: 212px; animation: bob 3.8s ease-in-out infinite; }
-.actor.enemy { bottom: 256px; animation: bob 4.4s ease-in-out infinite; }
+.actor .art { width: 100%; height: 196px; filter: drop-shadow(0 16px 20px rgba(0,0,0,.62)); }
+.actor.hero { left: 40px; bottom: 282px; width: 212px; animation: bob 3.8s ease-in-out infinite; }
+.actor.enemy { bottom: 290px; animation: bob 4.4s ease-in-out infinite; }
 .actor.enemy.targetable { cursor: pointer; }
 .actor.enemy.targetable .art { filter: drop-shadow(0 0 22px rgba(255,216,115,.95)) drop-shadow(0 16px 20px rgba(0,0,0,.6)); }
 .actor.dead { opacity: .14; filter: grayscale(1); transform: rotate(-7deg) translateY(28px); transition: all .6s ease; }
@@ -147,9 +157,13 @@ button { font-family: inherit; cursor: pointer; }
 .intent-debuff, .intent-silt { background: linear-gradient(180deg, #46306e, #2a1c47); border-color: #c3aef0; }
 .intent.danger { border-color: #ffdf6b; box-shadow: 0 0 22px rgba(255,122,107,.8), 0 6px 16px rgba(0,0,0,.55); }
 @keyframes intentPulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.07); } }
-.phase-tag { display: inline-block; margin-top: 7px; white-space: nowrap;
+/* The phase tag floats above the intent badge, out of the actor flow, so
+   the hand can never slide over it and the badge stack reads top-down:
+   phase, intent, foe. */
+.phase-tag { position: absolute; top: -98px; left: 50%; transform: translateX(-50%); z-index: 7; white-space: nowrap;
   background: #2a1c47; border: 1.5px solid #f2c14e; color: #ffd873; border-radius: 999px;
   padding: 3px 14px; font-size: 12.5px; font-weight: bold; letter-spacing: .14em; }
+.actor.enemy.solo .phase-tag { top: -88px; }
 .chips { display: flex; gap: 5px; justify-content: center; margin-top: 6px; flex-wrap: wrap; min-height: 24px; }
 .chip { font-size: 13px; font-weight: bold; padding: 2px 10px; border-radius: 999px; border: 1.5px solid; background: rgba(4,32,46,.9); cursor: help; }
 .chip.block { color: #a8dcff; border-color: #6db9e8; } .chip.poison { color: #b6f09a; border-color: #6fce4e; }
@@ -160,7 +174,9 @@ button { font-family: inherit; cursor: pointer; }
 .flash .art { filter: brightness(2.4) saturate(.4) drop-shadow(0 0 26px #ff8a6b) !important; }
 
 /* hand of cards — fully inside the stage, nothing clipped at the bottom */
-.hand { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; z-index: 12; }
+/* Bottom 34 leaves room for the fan arc (edge cards dip ~15px) plus a
+   clean margin to the stage edge at every window size. */
+.hand { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; z-index: 12; }
 .card-slot { width: 148px; margin: 0 1px; transition: margin .18s ease; }
 .card-slot:hover, .card-slot.selected { margin: 0 10px; z-index: 20; }
 .card { position: relative; width: 152px; height: 212px; margin-left: -2px; border-radius: 14px; padding: 9px 10px;
@@ -271,8 +287,8 @@ button { font-family: inherit; cursor: pointer; }
 #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .shot-mode * { animation: none !important; transition: none !important; }
-.actor.enemy.solo { width: 300px; bottom: 212px; }
-.actor.enemy.solo .art { height: 292px; }
+.actor.enemy.solo { width: 300px; bottom: 258px; }
+.actor.enemy.solo .art { height: 240px; }
 @media (prefers-reduced-motion: reduce) {
   .actor.hero, .actor.enemy, .title-hero, .title-foe, .event-art, .intent, .energy-orb { animation: none !important; }
 }

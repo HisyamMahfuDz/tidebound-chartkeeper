@@ -1,11 +1,23 @@
 // Procedural WebAudio soundscape: no audio files, no network. A slow two-oscillator
 // deep-water drone under short synthesized effects (draw, hit, block, coin, bell).
-let ctx = null, master = null, muted = false;
+// Browsers only unlock audio inside a user gesture, so initAudio/resumeAudio
+// are called from click handlers — the "Begin the Descent" click included.
+// The mute choice is remembered across visits.
+const MUTE_KEY = 'tidebound-muted';
+let ctx = null, master = null;
+let muted = false;
+try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* private mode */ }
+export const isMuted = () => muted;
+export function resumeAudio() {
+  initAudio();
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+}
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination);
+    if (ctx.state === 'suspended') ctx.resume();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : .5; master.connect(ctx.destination);
     // Abyss drone: two detuned sines through a slow-breathing lowpass.
     const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 220;
     const g = ctx.createGain(); g.gain.value = .045;
@@ -52,4 +64,9 @@ export const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, 'triangle', .1, null, i * .13)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .5, 'triangle', .1, null, i * .18)),
 };
-export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; return muted; }
+export function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : .5;
+  try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* private mode */ }
+  return muted;
+}

@@ -3,6 +3,11 @@
 // intents carry a type and the exact HP you will lose after Block, reward
 // rarity scales with depth, skipping a draft pays a small bonus, foes can silt
 // your deck, and the boss tears its chart at half HP and fights differently.
+// Second revision (13 Dec 2026): the incoming forecast now drains ONE Block
+// pool in enemy order (the old badge math quietly counted your Block once per
+// foe), elites stay out of the first three rows, early rooms draw from a
+// gentler encounter table, payoff cards scale with Poison/Block/Strength,
+// and a run can be saved at the chart and continued later.
 //
 // Randomness is split by purpose (map / shuffle / rewards) from one run seed,
 // so a seed replays the same chart and combat choices never reshuffle the map.
@@ -16,6 +21,9 @@ export function makeRng(seed) {
   let s = (seed >>> 0) || 1;
   const step = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
   return {
+    // Exposed so a saved run can resume its exact random stream.
+    get state() { return s; },
+    set state(v) { s = (v >>> 0) || 1; },
     next: step,
     int: (lo, hi) => lo + Math.floor(step() * (hi - lo + 1)),
     pick: list => list[Math.floor(step() * list.length)],
@@ -52,6 +60,13 @@ const OP_PHRASE = {
   weak: n => `Weak ${n}.`, weakAll: n => `ALL Weak ${n}.`,
   vuln: n => `Vulnerable ${n}.`, vulnAll: n => `ALL Vulnerable ${n}.`,
   strength: n => `+${n} Strength.`, dex: n => `+${n} Dexterity.`, regen: n => `Heal ${n}/turn.`,
+  doublePoison: () => 'Double its Poison.',
+  dmgBlock: () => 'Deal damage equal to your Block.',
+  dmgStr: n => `Deal damage equal to ${n + 1}× your Strength.`,
+  aoePoison: () => 'Deal damage to ALL equal to their Poison.',
+  strTurn: n => `+${n} Strength each turn.`,
+  loseHp: n => `Lose ${n} HP.`,
+  siltSelf: () => 'Add a Silted Chart to your discard.',
 };
 export function cardText(inst) {
   const def = CARDS[inst.id];
@@ -80,11 +95,28 @@ export function generateMap(rng) {
     };
   }));
   // Every chart guarantees its interesting rooms, wherever the seed puts them.
-  rows[2][rng.int(0, rows[2].length - 1)].type = 'elite';
+  // Pacing rule: the first three rows are breathing room — no elite may sit
+  // above row 4, and the whole chart holds two or three elites, never a wall
+  // of them. A first-time player should reach the boss, not bounce off row 2.
   rows[3][rng.int(0, rows[3].length - 1)].type = 'shop';
   rows[4][rng.int(0, rows[4].length - 1)].type = 'event';
   rows[5][rng.int(0, rows[5].length - 1)].type = 'rest';
   for (const node of rows[6]) if (node.type === 'battle') node.type = rng.pick(['rest', 'elite', 'event']);
+  for (let r = 0; r <= 2; r++) {
+    for (const node of rows[r]) if (node.type === 'elite') node.type = 'battle';
+  }
+  const eliteNodes = () => rows.flat().filter(n => n.type === 'elite');
+  while (eliteNodes().length > 3) {
+    // Thin the shallowest extra elite first; deep ones are the real wager.
+    const shallow = eliteNodes().sort((a, b) => a.row - b.row)[0];
+    shallow.type = 'event';
+  }
+  while (eliteNodes().length < 2) {
+    const candidates = rows[3].concat(rows[4], rows[5], rows[6])
+      .filter(n => n.type === 'battle' || n.type === 'event');
+    if (!candidates.length) break;
+    rng.pick(candidates).type = 'elite';
+  }
 
   const laneGap = (a, b) => Math.abs(a.lane - b.lane);
   for (let r = 0; r < 7; r++) {
@@ -161,8 +193,22 @@ function spawnEnemy(run, kind, floorScale) {
 
 // The telegraph: what kind of move, how big, and — for attacks — the exact HP
 // you will lose once your current Block is counted. No guessing.
+//
+// Block is ONE pool. Foes act in order, so the second attacker's badge must
+// be priced against whatever Block the first attacker left standing — the
+// old math subtracted the full pool from every foe and under-reported the
+// total (Kraken 17 + Eel 9 vs Block 11 read as "you take 6", really 15).
+// intentForecast walks the enemy turn exactly as endTurn resolves it:
+// poison ticks first (a foe that dies to poison never swings), a debuff
+// lands before later attackers, and each hit drains the shared pool.
 export const INTENT_ICON = { attack: '⚔', defend: '🛡', buff: '▲', debuff: '☠', silt: '≋' };
-export function enemyIntent(enemy, player = null) {
+function rawAttack(enemy, base, playerVuln) {
+  let dmg = base + enemy.strength;
+  if (enemy.weak > 0) dmg = Math.floor(dmg * 0.75);
+  if (playerVuln > 0) dmg = Math.floor(dmg * 1.5);
+  return Math.max(0, dmg);
+}
+export function enemyIntent(enemy, player = null, blockPool = null, playerVuln = null) {
   const [kind, n] = enemy.pattern[enemy.intentIdx % enemy.pattern.length];
   if (kind !== 'attack') {
     const label = {
@@ -171,23 +217,52 @@ export function enemyIntent(enemy, player = null) {
       debuff: `${INTENT_ICON.debuff} Weak+Vuln`,
       silt: `${INTENT_ICON.silt} Silt your deck`,
     }[kind];
-    return { kind, amount: n, label, incoming: 0 };
+    return { kind, amount: n, label, incoming: 0, blocked: 0 };
   }
-  let dmg = n + enemy.strength;
-  if (enemy.weak > 0) dmg = Math.floor(dmg * 0.75);
-  if (player && player.vuln > 0) dmg = Math.floor(dmg * 1.5);
-  const incoming = player ? Math.max(0, dmg - player.block) : dmg;
+  const dmg = rawAttack(enemy, n, playerVuln ?? (player ? player.vuln : 0));
+  const pool = blockPool ?? (player ? player.block : 0);
+  const blocked = Math.min(pool, dmg);
+  const incoming = dmg - blocked;
   return {
-    kind, amount: dmg, incoming,
+    kind, amount: dmg, incoming, blocked,
     label: `${INTENT_ICON.attack} ${dmg}`,
     sub: player ? (incoming === 0 ? 'fully blocked' : `you take ${incoming}`) : '',
   };
 }
 
+// Per-foe forecast in acting order plus the honest total. Each entry carries
+// the badge data the UI shows, so badge, pill and tooltip can never disagree.
+export function intentForecast(combat) {
+  let pool = combat.player.block;
+  let vuln = combat.player.vuln;
+  let total = 0;
+  const perEnemy = combat.enemies.map(enemy => {
+    if (enemy.hp <= 0) return { kind: 'dead', amount: 0, incoming: 0, blocked: 0, label: '', sub: '' };
+    if (enemy.poison > 0 && enemy.hp - enemy.poison <= 0) {
+      return {
+        kind: 'poisoned', amount: 0, incoming: 0, blocked: 0,
+        label: '☠ dies to Poison', sub: 'never swings',
+      };
+    }
+    const intent = enemyIntent(enemy, combat.player, pool, vuln);
+    if (intent.kind === 'attack') {
+      pool -= intent.blocked;
+      total += intent.incoming;
+    } else if (intent.kind === 'debuff') {
+      vuln += intent.amount; // later attackers hit a Vulnerable keeper
+    }
+    return intent;
+  });
+  return { perEnemy, total, blockLeft: pool };
+}
+
+// Early rooms teach, they do not execute: rows 1–2 draw single foes and the
+// softest pairs, the full table (golems, cartographers) opens from row 3.
+const EARLY_ENCOUNTERS = [['eel'], ['crab'], ['jelly', 'jelly'], ['eel', 'jelly'], ['crab', 'eel']];
 export function startCombat(run, node) {
   const kinds = node.type === 'boss' ? ['meridian']
     : node.type === 'elite' ? run.rng.pick(ELITE_ENCOUNTERS)
-    : run.rng.pick(NORMAL_ENCOUNTERS);
+    : run.rng.pick(node.row <= 1 ? EARLY_ENCOUNTERS : NORMAL_ENCOUNTERS);
   run.combat = {
     nodeType: node.type, turn: 0, energy: 3, maxEnergy: 3,
     enemies: kinds.map(kind => spawnEnemy(run, kind, node.row)),
@@ -195,7 +270,7 @@ export function startCombat(run, node) {
       block: holdsRelic(run, 'brasscompass') ? 6 : 0,
       strength: holdsRelic(run, 'stormlantern') ? 1 : 0,
       dex: holdsRelic(run, 'saltboots') ? 1 : 0,
-      weak: 0, vuln: 0, regen: 0,
+      weak: 0, vuln: 0, regen: 0, strPerTurn: 0,
     },
     drawPile: run.rng.shuffle(run.deck.map(c => ({ ...c }))),
     hand: [], discard: [], exhaust: [], selected: null, over: null,
@@ -228,6 +303,10 @@ function beginPlayerTurn(run, first = false) {
   if (!first && c.player.regen > 0) {
     run.hp = Math.min(run.maxHp, run.hp + c.player.regen);
     fx.push({ kind: 'heal', target: 'hero', amount: c.player.regen });
+  }
+  if (!first && c.player.strPerTurn > 0) {
+    c.player.strength += c.player.strPerTurn;
+    fx.push({ kind: 'status', target: 'hero', text: `+${c.player.strPerTurn} STR` });
   }
   c.energy = c.maxEnergy + (first && holdsRelic(run, 'tidepearl') ? 1 : 0);
   drawCards(run, 5 + (holdsRelic(run, 'inkquill') ? 1 : 0), fx);
@@ -318,6 +397,39 @@ export function playCard(run, uid, targetIdx = null) {
       case 'strength': c.player.strength += n; break;
       case 'dex': c.player.dex += n; break;
       case 'regen': c.player.regen += n; break;
+      // Payoff ops: each one cashes in a build the draft can actually make.
+      case 'doublePoison':
+        if (target && target.hp > 0) {
+          target.poison *= 2;
+          fx.push({ kind: 'status', target: actorTag(run, target), text: `Poison ${target.poison}` });
+        }
+        break;
+      case 'dmgBlock':
+        // The wall becomes the weapon; Block itself is not spent. The base
+        // is pre-reduced so the printed promise (damage = Block) stays true
+        // after dealDamage adds Strength.
+        if (target && target.hp > 0) {
+          dealDamage(run, fx, target, Math.max(0, c.player.block - c.player.strength), true);
+        }
+        break;
+      case 'dmgStr':
+        // dealDamage adds Strength once more, so n=3 reads as 4x Strength.
+        if (target && target.hp > 0) dealDamage(run, fx, target, n * c.player.strength, true);
+        break;
+      case 'aoePoison':
+        for (const e of c.enemies) {
+          if (e.hp > 0 && e.poison > 0) dealDamage(run, fx, e, e.poison, true);
+        }
+        break;
+      case 'strTurn': c.player.strPerTurn += n; break;
+      case 'loseHp':
+        run.hp = Math.max(1, run.hp - n); // the price is real, never lethal
+        fx.push({ kind: 'status', target: 'hero', text: `-${n} HP` });
+        break;
+      case 'siltSelf':
+        c.discard.push({ uid: uidSeq++, id: 'silt', up: false });
+        fx.push({ kind: 'silt', target: 'hero', amount: 1 });
+        break;
     }
   }
   // Powers and Exhaust cards leave the cycle; the rest wait in the discard.
@@ -499,4 +611,34 @@ export const EVENTS = [
     ],
   },
 ];
+// ---------------------------------------------------------------------------
+// Save / continue: a run is plain data plus two RNG stream positions, so the
+// chart, deck and luck all resume exactly where the keeper left them. The
+// save is taken on the map (never mid-combat) and cleared on win or death.
+// ---------------------------------------------------------------------------
+export function serializeRun(run) {
+  return JSON.stringify({
+    v: 1, seed: run.seed, hp: run.hp, maxHp: run.maxHp, gold: run.gold,
+    floor: run.floor, deck: run.deck, relics: run.relics, map: run.map,
+    currentNode: run.currentNode, visited: run.visited, stats: run.stats,
+    rngState: run.rng.state, rewardRngState: run.rewardRng.state, uidSeq,
+  });
+}
+export function restoreRun(json) {
+  try {
+    const d = JSON.parse(json);
+    if (!d || d.v !== 1 || !Array.isArray(d.map) || !Array.isArray(d.deck)) return null;
+    const run = createRun(d.seed);
+    Object.assign(run, {
+      screen: 'map', hp: d.hp, maxHp: d.maxHp, gold: d.gold, floor: d.floor,
+      deck: d.deck, relics: d.relics, map: d.map, currentNode: d.currentNode,
+      visited: d.visited || [], stats: d.stats, combat: null, reward: null,
+      shop: null, event: null, message: 'The chart is unrolled where you left it.',
+    });
+    run.rng.state = d.rngState;
+    run.rewardRng.state = d.rewardRngState;
+    uidSeq = Math.max(uidSeq, d.uidSeq || 1);
+    return run;
+  } catch { return null; }
+}
 export { CARDS, RELICS, KEYWORDS };

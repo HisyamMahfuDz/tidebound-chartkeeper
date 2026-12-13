@@ -52,6 +52,18 @@ export const CARDS = {
   // Was 1 Energy for 9 + Vulnerable 2 + Weak 1. Now priced at 2 with a heavier hit.
   drownedbell:  { name: 'Drowned Bell',   type: 'attack', rarity: 'rare', cost: 2, art: 'bell',    motif: 'spiral', hue: 35, target: 'enemy', ops: [['dmg', 11], ['vuln', 2], ['weak', 1]], up: { ops: [['dmg', 15], ['vuln', 2], ['weak', 2]] }, text: 'Deal 11. Vulnerable 2, Weak 1.' },
 
+  // ---- payoff cards (second revision): builds cash in, prices are paid ----
+  // Poison, Block and Strength each get a card that only sings inside its
+  // archetype, so a draft pick can be a plan instead of a bigger number.
+  // Two cards carry an honest price: blood, or silt in your own discard.
+  catalyst:     { name: 'Catalyst Current', type: 'skill', rarity: 'uncommon', cost: 1, art: 'venom', motif: 'spiral', hue: 125, target: 'enemy', ops: [['doublePoison', 0]], up: { cost: 0, ops: [['doublePoison', 0]] }, text: 'Double an enemy\'s Poison.' },
+  bulwarkbash:  { name: 'Bulwark Bash',   type: 'attack', rarity: 'uncommon', cost: 1, art: 'wall',   motif: 'anchor', hue: 205, target: 'enemy', ops: [['dmgBlock', 1]], up: { ops: [['block', 4], ['dmgBlock', 1]] }, text: 'Deal damage equal to your Block.' },
+  deepfocus:    { name: 'Deep Focus',     type: 'power',  rarity: 'uncommon', cost: 1, art: 'helm',   motif: 'moon',   hue: 235, ops: [['strTurn', 1]], up: { ops: [['strTurn', 2]] }, text: 'Power: +1 Strength each turn.' },
+  overchart:    { name: 'Overchart',      type: 'skill',  rarity: 'uncommon', cost: 1, art: 'sextant', motif: 'ink',   hue: 55,  ops: [['draw', 3], ['siltSelf', 1]], up: { ops: [['draw', 4], ['siltSelf', 1]] }, text: 'Draw 3. Add a Silted Chart to your discard.' },
+  lanternmight: { name: 'Lantern Might',  type: 'attack', rarity: 'rare',     cost: 2, art: 'lantern', motif: 'heart', hue: 30,  target: 'enemy', ops: [['dmgStr', 3]], up: { ops: [['dmgStr', 4]] }, text: 'Deal damage equal to 4× your Strength.' },
+  abyssalrage:  { name: 'Abyssal Rage',   type: 'attack', rarity: 'rare',     cost: 2, art: 'vortex', motif: 'venom',  hue: 150, ops: [['aoePoison', 1]], up: { cost: 1, ops: [['aoePoison', 1]] }, text: 'Deal damage to ALL equal to their Poison.' },
+  bloodchart:   { name: 'Blood Chart',    type: 'skill',  rarity: 'rare',     cost: 0, art: 'cross',  motif: 'drop',   hue: 355, exhaust: true, ops: [['loseHp', 3], ['energy', 2], ['draw', 2]], up: { ops: [['loseHp', 2], ['energy', 2], ['draw', 2]] }, text: 'Lose 3 HP. Gain 2 Energy. Draw 2. Exhaust.' },
+
   // ---- curse: the card that hurts. Foes stuff it into your discard pile. ----
   silt:         { name: 'Silted Chart',   type: 'curse',  rarity: 'curse', cost: 1, art: 'ink',     motif: 'shell',  hue: 60, ops: [['block', 2]], exhaust: true, text: 'Curse. Gain 2 Block. Exhaust. It clogs your deck until played.' },
 };

@@ -34,6 +34,11 @@ html.portrait:not(.force) #rotate { display: grid; }
 .rotate-card p { font-size: 16.5px; line-height: 1.5; color: #cfeadd; }
 .rotate-card .btn { margin-top: 22px; font-size: 19px; padding: 13px 38px; }
 #stage.hit-stop #screen { filter: saturate(1.35) contrast(1.08); }
+/* Persistent render layers: backdrop and HUD shell survive between draws
+   so a click repaints only the screen content, never the whole sea. */
+#backdrop-layer { position: absolute; inset: 0; }
+#hud-layer { position: absolute; inset: 0; pointer-events: none; }
+#hud-layer #hud { pointer-events: auto; }
 .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 #screen { position: absolute; inset: 0; will-change: transform; }
 button { font-family: inherit; cursor: pointer; }
@@ -315,8 +320,12 @@ button { font-family: inherit; cursor: pointer; }
 .modal { position: absolute; inset: 0; z-index: 50; background: rgba(2,16,26,.86); display: flex; flex-direction: column; align-items: center; padding-top: 76px; }
 .modal h2 { font-size: 34px; letter-spacing: .12em; color: #ffe9a8; margin-bottom: 18px; }
 .modal .grid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 1120px; }
-.screen-fade { animation: screenIn .45s ease both; }
-@keyframes screenIn { from { opacity: 0; transform: translateY(16px) scale(.995); } to { opacity: 1; transform: none; } }
+/* Screen arrivals ease in over the persistent backdrop, never from
+   fully transparent: a fade from opacity 0 on every room change read
+   as the game blinking on a phone, however deliberate it looked on
+   desktop. Resting visuals are unchanged. */
+.screen-fade { animation: screenIn .3s ease both; }
+@keyframes screenIn { from { opacity: .45; transform: translateY(8px) scale(.997); } to { opacity: 1; transform: none; } }
 #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .shot-mode * { animation: none !important; transition: none !important; }

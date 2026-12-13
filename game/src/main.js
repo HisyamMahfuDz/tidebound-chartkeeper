@@ -36,12 +36,24 @@ let deckOpen = false;
 // and the portrait class drives the rotate notice — a suggestion with
 // a "Play anyway" escape, never a lock on the run behind it.
 const fitBox = document.getElementById('fit');
+let lastScale = null;
+let lastPortrait = null;
 function fit() {
   const w = fitBox.clientWidth || innerWidth;
   const h = fitBox.clientHeight || innerHeight;
   const scale = Math.min(w / 1280, h / 720);
-  document.documentElement.style.setProperty('--s', String(scale));
-  document.documentElement.classList.toggle('portrait', h > w);
+  // ResizeObserver also fires for no-op size reports (browser chrome
+  // settling after a tap); rewriting --s then would rescale the stage
+  // for nothing, so only a real size change touches the transform.
+  if (lastScale === null || Math.abs(scale - lastScale) > 0.0005) {
+    document.documentElement.style.setProperty('--s', String(scale));
+    lastScale = scale;
+  }
+  const portrait = h > w;
+  if (portrait !== lastPortrait) {
+    document.documentElement.classList.toggle('portrait', portrait);
+    lastPortrait = portrait;
+  }
 }
 new ResizeObserver(fit).observe(fitBox);
 addEventListener('resize', fit);

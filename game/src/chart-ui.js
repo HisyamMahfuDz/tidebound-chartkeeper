@@ -301,6 +301,47 @@ function endHTML(run, won) {
     <div class="loot-bar"><button class="btn" data-action="restart" style="font-size:22px;padding:14px 44px">↻ &nbsp;New Run — Redraw the Chart</button></div></div>`;
 }
 
+// Rendering keeps its layers alive between draws. The backdrop, HUD shell,
+// fx layer and banner are built once and only touched when their content
+// actually changes, so a click never repaints the whole sea or wipes
+// floaters mid-flight. The screen fade and the deal-in stagger belong to
+// arriving somewhere new: replaying them on every same-screen update (play
+// a card, end the turn, buy an item) read as the whole game blinking,
+// worst on a phone GPU. Same-screen draws now swap content in place, and
+// only cards that were not already in hand deal in.
+let lastScreen = null;
+let lastBackdropKey = null;
+let lastHudHTML = null;
+let prevHandUids = new Set();
+
+// Looping CSS animations (bobbing actors, pulsing intents) restart from
+// phase zero whenever their element is rebuilt, which made every click
+// visibly jump the cast. A negative delay taken from the page clock keeps
+// each loop at the phase it would have reached had it never been rebuilt.
+const LOOP_DURATIONS = [
+  ['.actor.hero', 3.8], ['.actor.enemy', 4.4], ['.title-hero', 3.4],
+  ['.title-foe', 4.1], ['.event-art', 4], ['.intent', 1.6],
+  ['.incoming', 1.2], ['.energy-orb', 2.2], ['.map-node.reachable', 1.5],
+];
+function syncLoopPhases(stage) {
+  const now = performance.now() / 1000;
+  for (const [selector, duration] of LOOP_DURATIONS) {
+    for (const el of stage.querySelectorAll(selector)) {
+      el.style.animationDelay = `${-(now % duration).toFixed(3)}s`;
+    }
+  }
+}
+
+function ensureLayers(stage) {
+  if (stage.querySelector('#screen')) return;
+  stage.innerHTML = '<div id="backdrop-layer"></div><div id="screen"></div>'
+    + '<div id="hud-layer"></div><div id="fx"></div><div id="banner"></div>';
+  lastScreen = null;
+  lastBackdropKey = null;
+  lastHudHTML = null;
+  prevHandUids = new Set();
+}
+
 export function render(run, stage, opts = {}) {
   const screens = {
     title: () => titleHTML(!!opts.hasSave), map: () => mapHTML(run), combat: () => combatHTML(run),
@@ -308,17 +349,36 @@ export function render(run, stage, opts = {}) {
     upgrade: () => upgradeHTML(run), event: () => eventHTML(run),
     win: () => endHTML(run, true), lose: () => endHTML(run, false),
   };
-  stage.innerHTML = backdropSVG(run.seed % 97 + 3)
-    + `<div id="screen">${(screens[run.screen] || screens.title)()}</div>`
-    + (run.screen === 'title' ? '' : hudHTML(run))
-    + '<div id="fx"></div><div id="banner"></div>';
+  ensureLayers(stage);
+  const backdropKey = run.seed % 97 + 3;
+  if (backdropKey !== lastBackdropKey) {
+    stage.querySelector('#backdrop-layer').innerHTML = backdropSVG(backdropKey);
+    lastBackdropKey = backdropKey;
+  }
+  const arrived = run.screen !== lastScreen;
+  let html = (screens[run.screen] || screens.title)();
+  if (!arrived) html = html.replace(' screen-fade', '');
+  stage.querySelector('#screen').innerHTML = html;
+  const hud = run.screen === 'title' ? '' : hudHTML(run);
+  if (hud !== lastHudHTML) {
+    stage.querySelector('#hud-layer').innerHTML = hud;
+    lastHudHTML = hud;
+  }
+  for (const modal of stage.querySelectorAll(':scope > .modal')) modal.remove();
+  syncLoopPhases(stage);
   // Cards deal in centre-out with a back.out overshoot; transforms only.
+  // Cards already in hand stay exactly where they were.
   const slots = [...stage.querySelectorAll('.hand .card-slot')];
-  slots.forEach(el => setNow(el, { y: 80, opacity: 0, rotation: 5 }));
-  stagger(slots, { y: 0, opacity: 1, rotation: 0, duration: 0.42, ease: 'back.out' }, 0.055);
-  const picks = [...stage.querySelectorAll('.reward-row > div, .shop-grid .shop-item')];
-  picks.forEach(el => setNow(el, { y: 56, opacity: 0, scale: 0.92 }));
-  stagger(picks, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'back.out' }, 0.09);
+  const fresh = slots.filter(el => !prevHandUids.has(Number(el.dataset.slot)));
+  fresh.forEach(el => setNow(el, { y: 80, opacity: 0, rotation: 5 }));
+  stagger(fresh, { y: 0, opacity: 1, rotation: 0, duration: 0.42, ease: 'back.out' }, 0.055);
+  prevHandUids = new Set(slots.map(el => Number(el.dataset.slot)));
+  if (arrived) {
+    const picks = [...stage.querySelectorAll('.reward-row > div, .shop-grid .shop-item')];
+    picks.forEach(el => setNow(el, { y: 56, opacity: 0, scale: 0.92 }));
+    stagger(picks, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'back.out' }, 0.09);
+  }
+  lastScreen = run.screen;
 }
 
 // ---------------------------------------------------------------------------

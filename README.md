@@ -13,7 +13,8 @@ compass, every enemy telegraphs its next move, and death redraws the map.
 
 ## How to play
 
-Open `game/index.html` in a desktop browser — no build step, no downloads, no network.
+Play it now: **https://hisyammahfudz.github.io/tidebound-chartkeeper/game/**
+Or open `game/index.html` in a desktop browser — no build step, no downloads, no network.
 Or serve it locally:
 
 ```sh
@@ -25,14 +26,21 @@ node serve.ts        # then open http://localhost:8080
 - **Combat:** draw 5 cards, spend 3 Energy. Click a card (or press `1`–`9`); targeted
   cards ask you to pick a foe. `E` / `Space` ends the turn, `Esc` cancels targeting,
   `F` toggles fullscreen.
-- **Enemy intents** are shown above every foe — attack, defend, buff or debuff — so
-  every turn is a planning puzzle: spend Energy on damage, or Block the telegraphed hit?
-- **Build your deck:** after each win, draft 1 of 3 cards (or skip and stay lean).
-  Elites drop relics; shops sell cards, relics and card removal; rests heal or upgrade
-  a card; events trade blood for power.
-- **29 original cards** (attacks, skills, powers; common to rare; upgrades), **8 relics**,
-  **9 enemy kinds**, statuses (Poison, Weak, Vulnerable, Strength, Dexterity, Regen),
-  seeded maps, permadeath, and win/lose screens with run statistics.
+- **Enemy intents** are shown above every foe with their type — attack, defend, buff,
+  debuff, or silt — and attack badges count your Block for you ("you take 6"), with a
+  total incoming pill. Every keyword, chip and intent explains itself on hover.
+  Foes fight on short readable cycles; the boss tears its chart at half HP and
+  changes pattern in phase two.
+- **Build your deck:** after each win, draft 1 of 3 cards (rarity deepens with the
+  chart) or skip for gold and healing. Elites drop relics; shops sell cards, relics
+  and card removal; rests heal or upgrade a card; events trade blood for power.
+  Jellyfish and sirens stuff **Silted Chart** curses into your discard pile.
+- **29 original cards** plus the curse (attacks, skills, powers; common to rare;
+  upgrades), **8 relics**, **9 enemy kinds**, statuses (Poison, Weak, Vulnerable,
+  Strength, Dexterity, Regen), seeded non-crossing maps, permadeath, title screen
+  with a 3-step guide, and win/lose screens with a run score.
+- **Game feel:** trauma screen shake, hit-stop on heavy blows, foe lunges, dissolving
+  deaths, layered painted card faces, procedural WebAudio — no audio files.
 
 ## What's inside
 

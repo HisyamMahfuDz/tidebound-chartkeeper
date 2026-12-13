@@ -156,6 +156,42 @@ export function glyphSVG(name, color = '#ffe9a8') {
   return `<svg viewBox="0 0 52 52" class="glyph" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
+// Layered card-face painting (revision pass): a scene, not one icon on a
+// gradient. Sun rays and chart rings behind, a big translucent motif glyph
+// offset to the corner, rising bubbles, a wave floor, and the main glyph
+// struck in brass on top — so a rare face looks painted at screenshot scale.
+export function cardArtSVG(def) {
+  const id = uid();
+  const rays = Array.from({ length: 9 }, (_, i) => {
+    const a = (-70 + i * 17.5) * Math.PI / 180;
+    const x = 60 + Math.cos(a) * 96, y = 64 + Math.sin(a) * 96;
+    return `<path d="M60 64 L${x.toFixed(0)} ${y.toFixed(0)}" stroke="#ffffff" stroke-width="7" opacity=".10"/>`;
+  }).join('');
+  const bubbles = [[18, 22, 3], [30, 40, 2.2], [96, 18, 2.6], [104, 38, 1.8], [84, 52, 1.5], [12, 54, 1.7]]
+    .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#dff6ff" opacity=".55"/>`).join('');
+  const main = GLYPHS[def.art] || GLYPHS.compass;
+  const motif = GLYPHS[def.motif] || GLYPHS.wave;
+  return `<svg viewBox="0 0 120 84" class="card-art" aria-hidden="true">
+  <defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="hsl(${def.hue} 68% 52%)"/><stop offset="1" stop-color="hsl(${def.hue + 26} 72% 22%)"/>
+  </linearGradient></defs>
+  <rect width="120" height="84" fill="url(#${id}s)"/>
+  ${rays}
+  <circle cx="60" cy="64" r="40" fill="none" stroke="#ffe9a8" stroke-width="1.6" opacity=".4"/>
+  <circle cx="60" cy="64" r="27" fill="none" stroke="#ffe9a8" stroke-width="1.2" opacity=".3"/>
+  <g transform="translate(66 26) scale(1.05)" opacity=".34">
+    <path d="${motif}" fill="none" stroke="#eafcff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M0 70 Q20 60 40 68 Q60 76 80 68 Q100 60 120 68 V84 H0Z" fill="hsl(${def.hue + 18} 70% 16%)" opacity=".65"/>
+  <path d="M0 74 Q24 66 48 72 Q72 78 96 72 Q110 68 120 72" fill="none" stroke="#bfe9ff" stroke-width="1.8" opacity=".5"/>
+  ${bubbles}
+  <g transform="translate(34 12) scale(1.0)">
+    <path d="${main}" fill="none" stroke="#2a1a05" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round" opacity=".45" transform="translate(1.6 2)"/>
+    <path d="${main}" fill="none" stroke="#ffe9a8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </svg>`;
+}
+
 // Layered abyss backdrop: chart grid, god rays, ruins, kelp forest, fish, bubbles.
 // Deterministic pseudo-random scatter so screenshots are stable.
 export function backdropSVG(seed = 7) {

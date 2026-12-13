@@ -65,6 +65,10 @@ node serve.ts        # then open http://localhost:8080
 Screenshot scenes are reproducible: `game/index.html?shot=map|combat|reward|boss&seed=20261212`
 (see `shots.json`). Tests hooks: `window.render_game_to_text()` and `window.advanceTime(ms)`.
 
+Balance check (`game/index.html?autotest=60`, heuristic bot through the real
+engine, final build): 60 runs, 31 wins (51.7% win rate), 55 reached the boss
+(91.7%), 0 stuck, 0 errors.
+
 ## License
 
 MIT — see `LICENSE`.

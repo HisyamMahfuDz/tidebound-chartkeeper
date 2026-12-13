@@ -100,7 +100,7 @@ function mapHTML(run) {
       ${open ? '' : 'disabled'} aria-label="${NODE_LABEL[node.type]}">${NODE_ICON[node.type]}</button>`;
   }).join('');
   const labels = run.map.map(node =>
-    `<div class="node-label ${node.type}" style="left:${node.x}%;top:${rowY(node.row)}%">${NODE_LABEL[node.type]}</div>`).join('');
+    `<div class="node-label ${node.type}${node.x > 70 && node.type !== 'boss' ? ' flip' : ''}" style="left:${node.x}%;top:${rowY(node.row)}%">${NODE_LABEL[node.type]}</div>`).join('');
   const marker = run.currentNode ? (() => {
     const node = nodeById(run, run.currentNode);
     return `<div class="map-hero-marker" style="left:calc(${node.x}% + 40px);top:calc(${rowY(node.row)}% - 36px)">${heroSVG()}</div>`;

@@ -15,7 +15,7 @@
 import {
   CARDS, REWARD_POOL, STARTER_DECK, RELICS, RELIC_POOL, KEYWORDS,
   ENEMIES, NORMAL_ENCOUNTERS, ELITE_ENCOUNTERS,
-} from './card-catalog.js';
+} from './card-catalog.js?v=13';
 
 export function makeRng(seed) {
   let s = (seed >>> 0) || 1;

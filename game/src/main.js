@@ -7,10 +7,10 @@ import {
   createRun, startCombat, playCard, endTurn, makeReward, claimReward, makeShop,
   gainRelic, nodeById, reachableNodes, zoneCheck, intentForecast, EVENTS, CARDS,
   serializeRun, restoreRun, cardCost, cardOps,
-} from './combat-engine.js';
-import { render, playFx, flyCard, floater, burst, cardHTML } from './chart-ui.js';
-import { startAnimator, advanceAnimator } from './tween-timeline.js';
-import { initAudio, resumeAudio, sfx, toggleMute } from './deep-audio.js';
+} from './combat-engine.js?v=13';
+import { render, playFx, flyCard, floater, burst, cardHTML } from './chart-ui.js?v=13';
+import { startAnimator, advanceAnimator } from './tween-timeline.js?v=13';
+import { initAudio, resumeAudio, sfx, toggleMute } from './deep-audio.js?v=13';
 
 // A run saves itself on the chart after every room, so closing the tab
 // mid-descent costs nothing: the title screen offers Continue.
@@ -36,6 +36,12 @@ let deckOpen = false;
 // and the portrait class drives the rotate notice — a suggestion with
 // a "Play anyway" escape, never a lock on the run behind it.
 const fitBox = document.getElementById('fit');
+// Finger-first devices get the .coarse gate (see style.css): the same
+// chart, minus the paint-expensive decoration a phone GPU re-rasterises
+// on every tap at a non-1 stage scale. Desktop never sees the class.
+if (matchMedia('(pointer: coarse)').matches) {
+  document.documentElement.classList.add('coarse');
+}
 let lastScale = null;
 let lastPortrait = null;
 function fit() {

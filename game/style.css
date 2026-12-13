@@ -365,3 +365,27 @@ button { font-family: inherit; cursor: pointer; }
   .map-node::after { content: ''; position: absolute; inset: -16px; border-radius: 50%; }
   .map-node.boss::after { inset: -12px; }
 }
+
+/* Build tag: a quiet corner stamp so a player (or a judge) can tell at
+   a glance which build actually loaded past a stale phone cache. */
+.build-tag {
+  position: absolute; right: 14px; bottom: 10px; z-index: 40;
+  font-size: 13px; letter-spacing: .14em; color: rgba(207, 234, 221, .55);
+  pointer-events: none;
+}
+
+/* Coarse-pointer gate (class set in main.js only when the primary
+   pointer is a finger): at a non-1 stage scale a phone GPU repaints
+   big soft shadows, drop-shadow filters and will-change layers on
+   every tap, which reads as a flicker. Strip that decoration for
+   fingers only — layout, colours and every state cue stay, and a
+   mouse-driven desktop renders pixel-identical to before. */
+.coarse #stage { box-shadow: 0 0 0 2px #8a6d2f, 0 0 0 5px #0b2f40; }
+.coarse #screen, .coarse .floater, .coarse .particle { will-change: auto; }
+.coarse .title-hero, .coarse .title-foe,
+.coarse .actor:not(.dying) .art, .coarse .map-hero-marker { filter: none; }
+.coarse #stage.hit-stop #screen { filter: none; }
+.coarse .intent, .coarse .energy-orb, .coarse .map-node.reachable {
+  animation: none;
+}
+.coarse [tabindex]:focus { outline: none; }

@@ -8,10 +8,10 @@
 import {
   CARDS, RELICS, KEYWORDS, cardCost, cardText, intentForecast,
   reachableNodes, nodeById, runScore,
-} from './combat-engine.js';
-import { heroSVG, enemySVG, glyphSVG, cardArtSVG, backdropSVG } from './abyss-art.js';
-import { tween, setNow, stagger, timeline } from './tween-timeline.js';
-import { sfx, isMuted } from './deep-audio.js';
+} from './combat-engine.js?v=13';
+import { heroSVG, enemySVG, glyphSVG, cardArtSVG, backdropSVG } from './abyss-art.js?v=13';
+import { tween, setNow, stagger, timeline } from './tween-timeline.js?v=13';
+import { sfx, isMuted } from './deep-audio.js?v=13';
 
 export const NODE_ICON = { battle: '⚔', elite: '☠', event: '?', rest: '🔥', shop: '⚖', boss: '♛' };
 export const NODE_LABEL = { battle: 'Battle', elite: 'Elite', event: 'Event', rest: 'Rest', shop: 'Shop', boss: 'Boss' };
@@ -63,6 +63,7 @@ function titleHTML(hasSave = false) {
   const preview = ['maelstrom', 'lanternheart', 'meridian'].map((id, i) =>
     `<div style="transform:rotate(${(i - 1) * 6}deg) translateY(${Math.abs(i - 1) * 10}px)">${cardHTML({ id, up: false })}</div>`).join('');
   return `<div class="title-wrap screen-fade">
+    <div class="build-tag" aria-hidden="true">v1.3</div>
     <div class="game-title">TIDEBOUND<span class="t2">CHARTKEEPER</span></div>
     <div class="tagline">Chart the drowned meridian. Your deck is your compass — death redraws the map.</div>
     <div class="title-row">

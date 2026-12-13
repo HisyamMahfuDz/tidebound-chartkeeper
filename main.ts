@@ -1,18 +1,21 @@
-// Tidebound Chartkeeper — a complete roguelike deckbuilder beneath the sea (Node 22, standard
-// library only). The game is this directory's game/ folder: plain static files a desktop
-// browser loads offline (game/index.html plus its ES modules and stylesheet, hand-drawn SVG
-// art, procedural WebAudio, no library and no network request). This program hands it in: it
-// copies game/ and screenshots/ from beside this file to /output and writes
-// /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
+// Tidebound Chartkeeper, revision build. A roguelike deckbuilder set on the floor of a
+// drowned ocean, charted one room at a time. Everything the player touches lives in game/:
+// static files only, opened offline in a desktop browser, SVG art drawn in code, sound
+// synthesized with WebAudio, zero libraries and zero network calls.
 //
-// The run: pick a route on a branching chart of battles, elites, events, rests and shops;
-// fight with a 5-card hand and 3 Energy against telegraphed enemy intents; draft 1 of 3
-// cards after every win; collect relics; upgrade at rests; face The Sunken Meridian.
-// 29 original cards, 8 relics, 9 enemy kinds, seeded maps, permadeath, win/lose screens.
+// What changed in this revision: enemy intents now spell out the damage that actually lands
+// after Block, with an icon per intent kind and hover tooltips for every keyword; the draft
+// keeps Rare cards rare on the early floors, rewards skipping, and hands relics out only at
+// elites and shops; enemies follow readable two-to-three-turn patterns and the boss, The
+// Sunken Meridian, turns meaner below half health; hits land with screen shake, a short
+// hit-stop, enemy lunges and synthesized effects; a title screen teaches the loop in three
+// steps and the run ends on a score screen; the chart caps every room at two onward routes
+// so paths stop tangling, and the hand of cards sits fully inside the stage.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// This file is only the hand-in step: copy game/ and screenshots/ next to the output folder
+// and let the vendored make.fun library write dossier.json there for the judge.
+// Local play: `node serve.ts`, then http://localhost:8080.
+// Local hand-in check: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -21,18 +24,19 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const entryDir = fileURLToPath(new URL('.', import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+mkdirSync(outputDir, { recursive: true });
+cpSync(join(entryDir, 'game'), join(outputDir, 'game'), { recursive: true });
+mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
+const shotsSource = join(entryDir, 'screenshots');
+if (existsSync(shotsSource)) cpSync(shotsSource, join(outputDir, 'screenshots'), { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
-// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
-// screenshots/ and dossier.json).
+// Caps mirror the scorer's gate: four screenshots at most, each under 256 KiB; the game tree
+// stays under 993 entries and 48 MiB with no path longer than 1000 bytes; the dossier text
+// itself is trimmed to 160 KiB. Anything over a cap is refused here, before submission,
+// with every breach printed at once instead of only the first.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -41,15 +45,14 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  const dossierText = buildDossier(outputDir, caps);
+  writeFileSync(join(outputDir, 'dossier.json'), dossierText);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
-  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
-  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
-  console.error(refusalReport(out, 'game', caps, err));
+  // One refusal from the library hides the rest, so print the full list with the cap each
+  // path breaks, then fail the run. The grader never shows this output; the local run above
+  // is where a breach gets caught and fixed.
+  console.error(refusalReport(outputDir, 'game', caps, err));
   process.exitCode = 1;
 }
 
